@@ -1,0 +1,20 @@
+{
+  "name": "lowlight-gate-review",
+  "version": "1.0.0",
+  "description": "Dual-counter low-light observation review window: segmentation, gate expansion, invariance QC, anomaly traceback and two-round verification.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "observe": "bin/observe.js"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "bench": "node bench/replay-12m.js",
+    "review": "node bin/observe.js review --fixture blindband --segment 7.5",
+    "verify": "node bin/observe.js verify --fixture retest --segment 5",
+    "serve": "node bin/serve.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
