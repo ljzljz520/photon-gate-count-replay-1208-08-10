@@ -10,6 +10,8 @@ import {
 } from '../src/fixtures.js';
 import { review, compareSegmentations, drops, attribute } from '../src/review.js';
 import { roundOne, roundTwo } from '../src/retest.js';
+import { smallNight, sliceIntoVolumes } from '../src/retake-fixtures.js';
+import { planRetake, SignoffSession } from '../src/retake.js';
 
 const FIXTURES = {
   blindband: blindBandSpec,
@@ -62,6 +64,7 @@ function main(argv) {
     if (a === '--fixture') args.fixture = argv[++i];
     else if (a === '--segment') args.segment = argv[++i];
     else if (a === '--lengths') args.lengths = argv[++i];
+    else if (a === '--signoff') args.signoff = argv[++i];
     else rest.push(a);
   }
   const cmd = rest[0] ?? 'review';
@@ -119,7 +122,47 @@ function main(argv) {
     console.log(`pending: ${r2.pending.join(', ') || '(none)'}`);
     return;
   }
-  throw new Error(`unknown command ${cmd}; review|qc|drop|attribute|verify`);
+  if (cmd === 'retake') {
+    const night = smallNight();
+    const lengths = args.lengths ? args.lengths.split(',').map(Number) : [4, 9, 6];
+    const volumes = sliceIntoVolumes(night.flat, lengths);
+    const { plan, ledger, quarantined } = planRetake({
+      targets: night.targets,
+      volumes,
+      slots: night.slots,
+      locks: night.locks,
+    });
+    console.log(`retake candidates (rank order): ${plan.ranked.join(', ') || '(none)'}`);
+    console.log(`quarantined stale rows: ${quarantined.length}`);
+    for (const e of plan.entries) {
+      const ev = e.evidence;
+      const [lo, hi] = ev.remainInterval;
+      const slot = e.allocation
+        ? `${e.allocation.slotId}@${e.allocation.stationId}${e.allocation.locked ? ' [LOCKED]' : ''}`
+        : `UNSEATED (${e.unassignedReason})`;
+      console.log(
+        `${e.targetId.padEnd(4)} ${e.kind.padEnd(7)} ` +
+          `effExp=${ev.effExp.toFixed(2)}s need=${ev.remainSec.toFixed(2)}s ` +
+          `remain95=[${Number.isFinite(lo) ? lo.toFixed(2) : 'n/a'},${Number.isFinite(hi) ? hi.toFixed(2) : 'n/a'}] ` +
+          `vols=${ev.volumes}${ev.suspicious ? ' SUSPECT-NARROW' : ''} -> ${slot}`,
+      );
+      for (const v of ev.volumeExposure) {
+        console.log(`     volume ${v.volume}: exp=${v.exp.toFixed(2)}s counts=${v.counts.toFixed(1)}`);
+      }
+    }
+    const controls = night.targets.filter((t) => t.kind === 'control').map((t) => t.id);
+    console.log(`dark controls excluded: ${controls.join(', ')}`);
+    if (args.signoff) {
+      const session = new SignoffSession(plan);
+      for (const token of args.signoff.split(',')) {
+        const [id, decision] = token.split(':');
+        session.decide(id, decision);
+      }
+      console.log('dispatch:', JSON.stringify(session.dispatch()));
+    }
+    return;
+  }
+  throw new Error(`unknown command ${cmd}; review|qc|drop|attribute|verify|retake`);
 }
 
 try {

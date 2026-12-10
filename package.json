@@ -8,8 +8,11 @@
     "observe": "bin/observe.js"
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "bench": "node bench/replay-12m.js",
+    "bench:retake": "node bench/retake-700k.js",
+    "bench:invariance": "node bench/retake-invariance.js",
+    "retake": "node bin/observe.js retake",
     "review": "node bin/observe.js review --fixture blindband --segment 7.5",
     "verify": "node bin/observe.js verify --fixture retest --segment 5",
     "serve": "node bin/serve.js"
